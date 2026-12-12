@@ -4,6 +4,7 @@
 #include "plugin_cpp.h"
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <span>
 #include <string_view>
 
@@ -21,33 +22,39 @@ struct Metadata {
   std::span<const std::string_view> permissions = {};
 };
 
-using OnLoadFn = void (*)(::pumpkin::plugin::context::Context ctx);
-using OnUnloadFn = void (*)(::pumpkin::plugin::context::Context ctx);
+using OnLoadFn = wit::Task<std::expected<void, wit::string>> (*)(
+    ::pumpkin::plugin::context::Context ctx);
+using OnUnloadFn = wit::Task<std::expected<void, wit::string>> (*)(
+    ::pumpkin::plugin::context::Context ctx);
 using IpcMessageHandlerFn =
-    std::expected<wit::vector<uint8_t>, wit::string> (*)(
+    wit::Task<std::expected<wit::vector<uint8_t>, wit::string>> (*)(
         std::string_view sender, std::span<const uint8_t> message);
 using GetMetadataFn = Metadata (*)();
 
-using EventHandlerFn = void (*)(::pumpkin::plugin::server::Server server,
-                                ::pumpkin::plugin::event::Event &event);
-using CommandHandlerFn =
-    std::expected<int32_t, ::pumpkin::plugin::command::CommandError> (*)(
-        ::pumpkin::plugin::command::CommandSender sender,
-        ::pumpkin::plugin::server::Server server,
-        ::pumpkin::plugin::command::ConsumedArgs args);
+using EventHandlerFn =
+    wit::Task<void> (*)(::pumpkin::plugin::server::Server server,
+                        const ::pumpkin::plugin::event::Event &event);
+using CommandHandlerFn = wit::Task<
+    std::expected<int32_t, ::pumpkin::plugin::command::CommandError>> (*)(
+    ::pumpkin::plugin::command::CommandSender sender,
+    ::pumpkin::plugin::server::Server server,
+    ::pumpkin::plugin::command::ConsumedArgs args);
 using CommandSuggestionHandlerFn =
-    ::pumpkin::plugin::command::CommandSuggestions (*)(
+    wit::Task<::pumpkin::plugin::command::CommandSuggestions> (*)(
         ::pumpkin::plugin::command::CommandSender sender,
         ::pumpkin::plugin::server::Server server,
         const ::pumpkin::plugin::command::SuggestionRequest &request);
-using TaskHandlerFn = void (*)(::pumpkin::plugin::server::Server server);
+using TaskHandlerFn =
+    wit::Task<void> (*)(::pumpkin::plugin::server::Server server);
 using ChunkGeneratorFn =
-    void (*)(::pumpkin::plugin::world::GenerationPhase phase,
-             ::pumpkin::plugin::world::ChunkBuffer chunk);
-using AiGoalPredicateFn = bool (*)(::pumpkin::plugin::server::Server server,
-                                   ::pumpkin::plugin::world::Entity entity);
-using AiGoalActionFn = void (*)(::pumpkin::plugin::server::Server server,
-                                ::pumpkin::plugin::world::Entity entity);
+    wit::Task<void> (*)(::pumpkin::plugin::world::GenerationPhase phase,
+                        ::pumpkin::plugin::world::ChunkBuffer chunk);
+using AiGoalPredicateFn =
+    wit::Task<bool> (*)(::pumpkin::plugin::server::Server server,
+                        ::pumpkin::plugin::world::Entity entity);
+using AiGoalActionFn =
+    wit::Task<void> (*)(::pumpkin::plugin::server::Server server,
+                        ::pumpkin::plugin::world::Entity entity);
 
 struct AiGoal {
   AiGoalPredicateFn can_start = nullptr;
@@ -57,11 +64,35 @@ struct AiGoal {
   AiGoalActionFn stop = nullptr;
 };
 
+using GametestVoidFn =
+    void (*)(::pumpkin::plugin::gametest::VoidCallbackId callback);
+using GametestTestFn =
+    void (*)(::pumpkin::plugin::gametest::TestCallbackId callback,
+             ::pumpkin::plugin::gametest::Test test);
+using GametestAsyncTestFn = wit::Task<void> (*)(
+    ::pumpkin::plugin::gametest::AsyncTestCallbackId callback,
+    ::pumpkin::plugin::gametest::Test test);
+using GametestBlockPredicateFn =
+    bool (*)(::pumpkin::plugin::gametest::BlockPredicateCallbackId callback,
+             ::pumpkin::plugin::world::BlockState permutation);
+using GametestEntityPredicateFn =
+    bool (*)(::pumpkin::plugin::gametest::EntityPredicateCallbackId callback,
+             const ::pumpkin::plugin::world::Entity &entity);
+
+struct GametestCallbacks {
+  GametestVoidFn invoke_void = nullptr;
+  GametestTestFn invoke_test = nullptr;
+  GametestAsyncTestFn invoke_async_test = nullptr;
+  GametestBlockPredicateFn invoke_block_predicate = nullptr;
+  GametestEntityPredicateFn invoke_entity_predicate = nullptr;
+};
+
 struct Plugin {
   GetMetadataFn get_metadata = nullptr;
   OnLoadFn on_load = nullptr;
   OnUnloadFn on_unload = nullptr;
   IpcMessageHandlerFn handle_ipc_message = nullptr;
+  GametestCallbacks gametest_callbacks = {};
 };
 
 void register_plugin(Plugin plugin);

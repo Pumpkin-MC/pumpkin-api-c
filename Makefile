@@ -7,7 +7,7 @@ INSTALL_PREFIX ?= install
 CFLAGS ?= -Oz
 CXXFLAGS ?= -Oz -std=c++23 -fbracket-depth=1024 -fno-exceptions
 
-WIT_FILES := $(wildcard wit/v0.1/*.wit)
+WIT_FILES := $(wildcard wit/v0.2/*.wit)
 C_HEADERS := pumpkin_api.h gen/c/plugin.h
 CPP_HEADERS := pumpkin_api.hpp gen/cpp/plugin_cpp.h gen/cpp/wit.h
 HEADERS := $(C_HEADERS) $(CPP_HEADERS)
@@ -22,10 +22,10 @@ all: build/libpumpkin-api.a build/libpumpkin-api-cpp.a
 gen: gen-c gen-cpp
 
 gen-c: $(WIT_FILES)
-	$(WIT_BINDGEN) c --out-dir gen/c wit/v0.1
+	$(WIT_BINDGEN) c --out-dir gen/c wit/v0.2
 
 gen-cpp: $(WIT_FILES)
-	$(WIT_BINDGEN) cpp --out-dir gen/cpp wit/v0.1
+	$(WIT_BINDGEN) cpp --out-dir gen/cpp wit/v0.2
 
 gen/c/plugin.c: gen-c
 gen/c/plugin.h: gen-c

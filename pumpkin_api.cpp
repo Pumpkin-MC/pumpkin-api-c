@@ -34,114 +34,171 @@ exports::pumpkin::plugin::metadata::GetMetadata() {
   };
 }
 
-std::expected<void, wit::string>
+wit::Task<std::expected<void, wit::string>>
 exports::plugin::OnLoad(::pumpkin::plugin::context::Context &&context) {
   if (g_plugin.on_load) {
-    g_plugin.on_load(std::move(context));
+    co_return co_await g_plugin.on_load(std::move(context));
   }
-  return {};
+  co_return {};
 }
 
-std::expected<void, wit::string>
+wit::Task<std::expected<void, wit::string>>
 exports::plugin::OnUnload(::pumpkin::plugin::context::Context &&context) {
   if (g_plugin.on_unload) {
-    g_plugin.on_unload(std::move(context));
+    co_return co_await g_plugin.on_unload(std::move(context));
   }
-  return {};
+  co_return {};
 }
 
-::pumpkin::plugin::event::Event
-exports::plugin::HandleEvent(uint32_t event_id,
-                             ::pumpkin::plugin::server::Server &&server,
-                             ::pumpkin::plugin::event::Event event) {
+wit::Task<void> exports::plugin::HandleEvent(
+    uint32_t event_id, ::pumpkin::plugin::server::Server &&server,
+    std::reference_wrapper<const ::pumpkin::plugin::event::Event> event) {
   auto handler = reinterpret_cast<::pumpkin::EventHandlerFn>(
       static_cast<uintptr_t>(event_id));
-  handler(std::move(server), event);
-  return event;
+  co_await handler(std::move(server), event.get());
+  co_return;
 }
 
-std::expected<int32_t, ::pumpkin::plugin::command::CommandError>
+wit::Task<std::expected<int32_t, ::pumpkin::plugin::command::CommandError>>
 exports::plugin::HandleCommand(
     uint32_t command_id, ::pumpkin::plugin::command::CommandSender &&sender,
     ::pumpkin::plugin::server::Server &&server,
     ::pumpkin::plugin::command::ConsumedArgs &&args) {
   auto handler = reinterpret_cast<::pumpkin::CommandHandlerFn>(
       static_cast<uintptr_t>(command_id));
-  return handler(std::move(sender), std::move(server), std::move(args));
+  co_return co_await handler(std::move(sender), std::move(server),
+                             std::move(args));
 }
 
-::pumpkin::plugin::command::CommandSuggestions
+wit::Task<::pumpkin::plugin::command::CommandSuggestions>
 exports::plugin::HandleCommandSuggestion(
     uint32_t handler_id, ::pumpkin::plugin::command::CommandSender &&sender,
     ::pumpkin::plugin::server::Server &&server,
     ::pumpkin::plugin::command::SuggestionRequest request) {
   auto handler = reinterpret_cast<::pumpkin::CommandSuggestionHandlerFn>(
       static_cast<uintptr_t>(handler_id));
-  return handler(std::move(sender), std::move(server), request);
+  co_return co_await handler(std::move(sender), std::move(server), request);
 }
 
-void exports::plugin::HandleTask(uint32_t handler_id,
-                                 ::pumpkin::plugin::server::Server &&server) {
+wit::Task<void>
+exports::plugin::HandleTask(uint32_t handler_id,
+                            ::pumpkin::plugin::server::Server &&server) {
   auto handler = reinterpret_cast<::pumpkin::TaskHandlerFn>(
       static_cast<uintptr_t>(handler_id));
-  handler(std::move(server));
+  co_await handler(std::move(server));
+  co_return;
 }
 
-std::expected<wit::vector<uint8_t>, wit::string>
+wit::Task<std::expected<wit::vector<uint8_t>, wit::string>>
 exports::plugin::HandleIpcMessage(wit::string sender,
                                   wit::vector<uint8_t> message) {
   if (g_plugin.handle_ipc_message) {
-    return g_plugin.handle_ipc_message(sender.get_view(),
-                                       message.get_const_view());
+    co_return co_await g_plugin.handle_ipc_message(sender.get_view(),
+                                                   message.get_const_view());
   }
-  return std::unexpected(
+  co_return std::unexpected(
       wit::string::from_view("This plugin cannot receive messages"));
 }
 
-bool exports::plugin::HandleAiGoalCanStart(
+wit::Task<bool> exports::plugin::HandleAiGoalCanStart(
     uint32_t goal_id, ::pumpkin::plugin::server::Server &&server,
     ::pumpkin::plugin::world::Entity &&entity) {
   auto *goal =
       reinterpret_cast<::pumpkin::AiGoal *>(static_cast<uintptr_t>(goal_id));
-  return goal->can_start(std::move(server), std::move(entity));
+  co_return co_await goal->can_start(std::move(server), std::move(entity));
 }
 
-bool exports::plugin::HandleAiGoalShouldContinue(
+wit::Task<bool> exports::plugin::HandleAiGoalShouldContinue(
     uint32_t goal_id, ::pumpkin::plugin::server::Server &&server,
     ::pumpkin::plugin::world::Entity &&entity) {
   auto *goal =
       reinterpret_cast<::pumpkin::AiGoal *>(static_cast<uintptr_t>(goal_id));
-  return goal->should_continue(std::move(server), std::move(entity));
+  co_return co_await goal->should_continue(std::move(server),
+                                           std::move(entity));
 }
 
-void exports::plugin::HandleAiGoalStart(
-    uint32_t goal_id, ::pumpkin::plugin::server::Server &&server,
-    ::pumpkin::plugin::world::Entity &&entity) {
+wit::Task<void>
+exports::plugin::HandleAiGoalStart(uint32_t goal_id,
+                                   ::pumpkin::plugin::server::Server &&server,
+                                   ::pumpkin::plugin::world::Entity &&entity) {
   auto *goal =
       reinterpret_cast<::pumpkin::AiGoal *>(static_cast<uintptr_t>(goal_id));
-  goal->start(std::move(server), std::move(entity));
+  co_await goal->start(std::move(server), std::move(entity));
+  co_return;
 }
 
-void exports::plugin::HandleAiGoalTick(
-    uint32_t goal_id, ::pumpkin::plugin::server::Server &&server,
-    ::pumpkin::plugin::world::Entity &&entity) {
+wit::Task<void>
+exports::plugin::HandleAiGoalTick(uint32_t goal_id,
+                                  ::pumpkin::plugin::server::Server &&server,
+                                  ::pumpkin::plugin::world::Entity &&entity) {
   auto *goal =
       reinterpret_cast<::pumpkin::AiGoal *>(static_cast<uintptr_t>(goal_id));
-  goal->tick(std::move(server), std::move(entity));
+  co_await goal->tick(std::move(server), std::move(entity));
+  co_return;
 }
 
-void exports::plugin::HandleAiGoalStop(
-    uint32_t goal_id, ::pumpkin::plugin::server::Server &&server,
-    ::pumpkin::plugin::world::Entity &&entity) {
+wit::Task<void>
+exports::plugin::HandleAiGoalStop(uint32_t goal_id,
+                                  ::pumpkin::plugin::server::Server &&server,
+                                  ::pumpkin::plugin::world::Entity &&entity) {
   auto *goal =
       reinterpret_cast<::pumpkin::AiGoal *>(static_cast<uintptr_t>(goal_id));
-  goal->stop(std::move(server), std::move(entity));
+  co_await goal->stop(std::move(server), std::move(entity));
+  co_return;
 }
 
-void exports::plugin::HandleGeneratePhase(
+wit::Task<void> exports::plugin::HandleGeneratePhase(
     uint32_t generator_id, ::pumpkin::plugin::world::GenerationPhase phase,
     ::pumpkin::plugin::world::ChunkBuffer &&chunk) {
   auto handler = reinterpret_cast<::pumpkin::ChunkGeneratorFn>(
       static_cast<uintptr_t>(generator_id));
-  handler(phase, std::move(chunk));
+  co_await handler(phase, std::move(chunk));
+  co_return;
+}
+
+// Gametest callbacks exports
+
+void exports::pumpkin::plugin::gametest_callbacks::InvokeVoid(
+    ::pumpkin::plugin::gametest::VoidCallbackId callback) {
+  if (g_plugin.gametest_callbacks.invoke_void) {
+    g_plugin.gametest_callbacks.invoke_void(callback);
+  }
+}
+
+void exports::pumpkin::plugin::gametest_callbacks::InvokeTest(
+    ::pumpkin::plugin::gametest::TestCallbackId callback,
+    ::pumpkin::plugin::gametest::Test &&test) {
+  if (g_plugin.gametest_callbacks.invoke_test) {
+    g_plugin.gametest_callbacks.invoke_test(callback, std::move(test));
+  }
+}
+
+wit::Task<void> exports::pumpkin::plugin::gametest_callbacks::InvokeAsyncTest(
+    ::pumpkin::plugin::gametest::AsyncTestCallbackId callback,
+    ::pumpkin::plugin::gametest::Test &&test) {
+  if (g_plugin.gametest_callbacks.invoke_async_test) {
+    co_await g_plugin.gametest_callbacks.invoke_async_test(callback,
+                                                           std::move(test));
+  }
+  co_return;
+}
+
+bool exports::pumpkin::plugin::gametest_callbacks::InvokeBlockPredicate(
+    ::pumpkin::plugin::gametest::BlockPredicateCallbackId callback,
+    ::pumpkin::plugin::world::BlockState permutation) {
+  if (g_plugin.gametest_callbacks.invoke_block_predicate) {
+    return g_plugin.gametest_callbacks.invoke_block_predicate(
+        callback, std::move(permutation));
+  }
+  return false;
+}
+
+bool exports::pumpkin::plugin::gametest_callbacks::InvokeEntityPredicate(
+    ::pumpkin::plugin::gametest::EntityPredicateCallbackId callback,
+    std::reference_wrapper<const ::pumpkin::plugin::world::Entity> entity) {
+  if (g_plugin.gametest_callbacks.invoke_entity_predicate) {
+    return g_plugin.gametest_callbacks.invoke_entity_predicate(callback,
+                                                               entity.get());
+  }
+  return false;
 }
