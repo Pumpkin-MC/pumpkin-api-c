@@ -24,10 +24,10 @@ jobs:
           submodules: true
 
       - name: Set up wasi-sdk
-        uses: bytecodealliance/setup-wasi-sdk-action@b2de090b44eb70013ee96b393727d473b35e1728
+        uses: bytecodealliance/setup-wasi-sdk-action@v1
 
       - name: Set up wit-bindgen
-        run: cargo install --git https://github.com/bytecodealliance/wit-bindgen --locked wit-bindgen-cli
+        uses: bytecodealliance/actions/wit-bindgen/setup@v1
 
       - name: Build
         run: make install
